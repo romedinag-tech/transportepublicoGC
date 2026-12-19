@@ -33,7 +33,7 @@ CITY.comunas=CITY.comunas||[]; CITY.comunasGeojson=CITY.comunasGeojson||"comunas
 CITY.live=!!CITY.live; CITY.liveBase=CITY.liveBase||""; CITY.voz=CITY.voz||{ejeSing:"eje",ejePlur:"ejes",EjePlur:"Ejes"};
 const _cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):t;
 const _liveUrl=n=> (CITY.live&&CITY.liveBase?CITY.liveBase:"data/")+n;
-const J = n => fetch(`data/${n}?v=239`).then(r=>{if(!r.ok)throw 0;return r.json();});
+const J = n => fetch(`data/${n}?v=241`).then(r=>{if(!r.ok)throw 0;return r.json();});
 // reloj en vivo (fecha + hora Chile) en el header — útil para las capturas
 function tickReloj(){
   const el = document.getElementById("hdr-reloj-txt"); if(!el) return;
@@ -1178,13 +1178,22 @@ function _comGPS(){
   _comGPSdata={buses_op:n,vel,det,term:atTerm};_comGPStag=tag;
   return _comGPSdata;
 }
+function _linEnVivo(L){
+  // ¿la línea aparece en el vivo de hoy? Una línea sin un solo pulso (302/304 de Lota, sin feed desde el
+  // 1-oct-2026) devolvía 0 contra su habitual y se leía como servicio caído: se muestra «—» sin comparar.
+  return ["buses_op_lin","term_lin","descanso_lin","vel_lin"].some(k=>DIA[k] && DIA[k][L]!=null);
+}
 function _liveVal(s, L){
   // freq vivo = frecuencia por RUNS (freq_trm): expedición = tramo continuo (recorrido+sentido), ventana
   // 60 min = buses/hora. Es el método coherente con el registro histórico (el de terminal sobre-contaba).
   if(L){
+    if(!_linEnVivo(L)) return null;
     if(s.k==="freq") return (DIA.freq_trm_serie_lin||{})[L] ? (DIA.freq_trm_serie_lin[L][DIA.bin]||0) : 0;
     const ld = DIA[s.k+"_lin"];
     if(!ld) return null;
+    // inact_lin del vivo trae TODA línea de su registro (0 incluido): si falta, no se calculó (registro a
+    // 2 dígitos sin 401/411/421/201/302/304), no es cero. Sin esto la 401 marcaba «0 contra 31, −100 %».
+    if(s.k==="inact" && !(L in ld)) return null;
     return ld[L] ?? 0;
   }
   const C = state.comuna!=="TODAS" ? state.comuna : null;
