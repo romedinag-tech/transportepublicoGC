@@ -33,7 +33,7 @@ CITY.comunas=CITY.comunas||[]; CITY.comunasGeojson=CITY.comunasGeojson||"comunas
 CITY.live=!!CITY.live; CITY.liveBase=CITY.liveBase||""; CITY.voz=CITY.voz||{ejeSing:"eje",ejePlur:"ejes",EjePlur:"Ejes"};
 const _cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):t;
 const _liveUrl=n=> (CITY.live&&CITY.liveBase?CITY.liveBase:"data/")+n;
-const J = n => fetch(`data/${n}?v=241`).then(r=>{if(!r.ok)throw 0;return r.json();});
+const J = n => fetch(`data/${n}?v=242`).then(r=>{if(!r.ok)throw 0;return r.json();});
 // reloj en vivo (fecha + hora Chile) en el header — útil para las capturas
 function tickReloj(){
   const el = document.getElementById("hdr-reloj-txt"); if(!el) return;
@@ -106,10 +106,15 @@ function cobDiscrimina(get, minDistintos){
   }catch(e){}
   return false;
 }
+/* 2026-12-24: el apelotonamiento POR TRAMO de una línea (bunching_arco.json) guardaba sólo la primera pasada de cada bus en el
+   día y daba intervalos 2 a 4 veces mayores en la punta tarde. La capa queda oculta en la vista de línea hasta publicar el
+   recálculo (Rodrigo). La vista de ciudad usa otro dato (red_freq) y no cambia. Para reactivarla: true. */
+const BUNCH_TRAMO_OK = false;
+const _bunchOculto = () => !BUNCH_TRAMO_OK && state.linea!=="TODAS";
 function mapModes(){
   return [
     ...(CITY.live ? [["live","En vivo"]] : []),
-    ["conges","Congestión"], ["cover","Cobertura"], ["wait","Espera"], ["bunch","Bunching"],
+    ["conges","Congestión"], ["cover","Cobertura"], ["wait","Espera"], ...(_bunchOculto() ? [] : [["bunch","Bunching"]]),
     ["det","Detenciones"], ["terms","Terminales"],
     ...(CITY.live ? [["exc","Excesos vel."]] : []),        // capa viva: se alimenta de live.json
     ...(cobDiscrimina(p => p.lab && p.lab.dir, 4) ? [["trans","Transbordo"]] : []),
@@ -449,6 +454,7 @@ function buildLineaList(filter=""){
 
 /* ---------- render ---------- */
 function render(){
+  if(state.mapMode==="bunch" && _bunchOculto()) state.mapMode="conges"; buildMapModes();   // la barra depende de si hay línea elegida
   try{ setHdrVentana(); }catch(e){}   // el período del dato en el encabezado (ciudad estática)
   // ETAPA 2: por defecto NO estamos en la vista de línea compuesta (oferta+demanda apiladas); el hook al
   // final del bloque de operación la reactiva si corresponde. Esto limpia el estado al cambiar de modo/vista
@@ -3953,7 +3959,7 @@ function renderEvolucion(){
     J("det_periodo.json").then(d=>{ DETP=d; if(state.mapMode==="det") render(); }).catch(()=>{});
     J("cobertura_lineas.json").then(d=>{ CLINE=d; if(state.mapMode==="cover") render(); }).catch(()=>{});
     J("bunching.json").then(d=>{ BUNCH=d; if(state.mapMode==="bunch") render(); }).catch(()=>{});
-    J("bunching_arco.json").then(d=>{ BUNCHA=d; if(state.mapMode==="bunch"&&state.linea!=="TODAS") renderMapa(); }).catch(()=>{});
+    if(BUNCH_TRAMO_OK) J("bunching_arco.json").then(d=>{ BUNCHA=d; if(state.mapMode==="bunch"&&state.linea!=="TODAS") renderMapa(); }).catch(()=>{});
     J("ciclo.json").then(d=>{ CICLO=d; }).catch(()=>{});
     initCityChrome();
     buildMapModes();
